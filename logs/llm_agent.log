@@ -1,0 +1,12 @@
+2025-11-29 08:06:07,439 - llm_terminal_agent.agent - INFO - Starting task execution: list files in current directory
+2025-11-29 08:06:07,444 - llm_terminal_agent.agent - INFO - Iteration 1/20
+2025-11-29 08:07:58,872 - llm_terminal_agent.llm_client - ERROR - Ollama API request failed: Expecting value: line 1 column 1 (char 0)
+2025-11-29 08:07:58,876 - llm_terminal_agent.agent - ERROR - LLM query failed: Expecting value: line 1 column 1 (char 0)
+2025-11-29 08:07:58,882 - llm_terminal_agent.agent - ERROR - Empty response from LLM
+2025-11-29 08:07:58,886 - llm_terminal_agent.agent - INFO - Task execution completed after 1 iterations
+2025-11-29 08:13:25,159 - llm_terminal_agent.llm_client - DEBUG - Sending request to Ollama: model=deepseek-r1:1.5b, prompt_length=32
+2025-11-29 08:13:25,160 - llm_terminal_agent.llm_client - DEBUG - Full payload: {'model': 'deepseek-r1:1.5b', 'prompt': "Say exactly: 'Hello from Ollama'", 'stream': False}
+2025-11-29 08:13:25,162 - urllib3.connectionpool - DEBUG - Starting new HTTPS connection (1): worthy-humble-monitor.ngrok-free.app:443
+2025-11-29 08:13:44,471 - urllib3.connectionpool - DEBUG - https://worthy-humble-monitor.ngrok-free.app:443 "POST /api/generate HTTP/1.1" 200 1150
+2025-11-29 08:13:44,475 - llm_terminal_agent.llm_client - DEBUG - Response status code: 200
+2025-11-29 08:13:44,478 - llm_terminal_agent.llm_client - DEBUG - Response headers: {'Content-Length': '1150', 'Content-Type': 'application/json; charset=utf-8', 'Date': 'Sat, 29 Nov 2025 11:13:44 GMT, Sat, 29 Nov 2025 11:13:44 GMT', 'Ngrok-Agent-Ips': '35.204.215.212', 'Server': 'Werkzeug/3.1.3 Python/3.12.12'}

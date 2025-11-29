@@ -1,0 +1,2 @@
+[console_scripts]
+llm-agent = llm_terminal_agent.cli:main

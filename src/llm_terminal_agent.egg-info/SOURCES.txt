@@ -1,0 +1,16 @@
+pyproject.toml
+src/llm_terminal_agent/agent.py
+src/llm_terminal_agent/cli.py
+src/llm_terminal_agent/config.py
+src/llm_terminal_agent/executor.py
+src/llm_terminal_agent/init.py
+src/llm_terminal_agent/llm_client.py
+src/llm_terminal_agent/parser.py
+src/llm_terminal_agent/safety.py
+src/llm_terminal_agent.egg-info/PKG-INFO
+src/llm_terminal_agent.egg-info/SOURCES.txt
+src/llm_terminal_agent.egg-info/dependency_links.txt
+src/llm_terminal_agent.egg-info/entry_points.txt
+src/llm_terminal_agent.egg-info/requires.txt
+src/llm_terminal_agent.egg-info/top_level.txt
+tests/test_agent.py
