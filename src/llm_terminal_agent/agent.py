@@ -123,7 +123,8 @@ And so on until complete."""
             if not is_safe:
                 logger.error(f"Unsafe command blocked: {command}")
                 if callback:
-                    callback(iteration, command, None, warning or "Command blocked")
+                    callback(iteration, command, None,
+                             warning or "Command blocked")
                 break
 
             # Execute command
@@ -142,7 +143,8 @@ And so on until complete."""
                 logger.error(f"Critical failure in command execution")
                 break
 
-        logger.info(f"Task execution completed after {self.iteration_count} iterations")
+        logger.info(
+            f"Task execution completed after {self.iteration_count} iterations")
         return results
 
     def _query_llm(self, prompt: str) -> str:
@@ -156,14 +158,19 @@ And so on until complete."""
             LLM response
         """
         try:
+            logger.debug(f"Querying LLM with prompt length: {len(prompt)}")
             response = self.llm_client.generate(
                 prompt=prompt,
-                system_prompt=self.SYSTEM_PROMPT
+                system_prompt=self.SYSTEM_PROMPT,
+                stream=False
             )
-            logger.debug(f"LLM response: {response[:200]}...")
+            logger.debug(
+                f"LLM response length: {len(response) if response else 0}")
+            logger.debug(
+                f"LLM response preview: {response[:200] if response else 'empty'}...")
             return response
         except Exception as e:
-            logger.error(f"LLM query failed: {e}")
+            logger.error(f"LLM query failed: {e}", exc_info=True)
             return ""
 
     def _build_context(self, command: str, result: ExecutionResult) -> str:
@@ -186,11 +193,13 @@ Return Code: {result.return_code}
 
         if result.stdout:
             # Truncate long output
-            stdout = result.stdout[:1000] + "..." if len(result.stdout) > 1000 else result.stdout
+            stdout = result.stdout[:1000] + \
+                "..." if len(result.stdout) > 1000 else result.stdout
             context += f"Output:\n{stdout}\n"
 
         if result.stderr:
-            stderr = result.stderr[:1000] + "..." if len(result.stderr) > 1000 else result.stderr
+            stderr = result.stderr[:1000] + \
+                "..." if len(result.stderr) > 1000 else result.stderr
             context += f"Errors:\n{stderr}\n"
 
         context += "\nProvide the next command or indicate if the task is complete."

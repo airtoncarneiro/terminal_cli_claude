@@ -45,7 +45,7 @@ class OllamaClient:
         Args:
             prompt: User prompt
             system_prompt: Optional system instructions
-            stream: Whether to stream the response
+            stream: Whether to stream the response (may not work with ngrok)
 
         Returns:
             Generated text response
@@ -55,25 +55,30 @@ class OllamaClient:
         """
         url = f"{self.host}/api/generate"
 
+        # Build the complete prompt with system instructions
+        full_prompt = prompt
+        if system_prompt:
+            full_prompt = f"{system_prompt}\n\n{prompt}"
+
+        # Use stream=false for compatibility with ngrok
         payload = {
             "model": self.model,
-            "prompt": prompt,
-            "stream": stream
+            "prompt": full_prompt,
+            "stream": False  # Ngrok buffers streaming responses
         }
 
-        if system_prompt:
-            payload["system"] = system_prompt
-
         logger.debug(
-            f"Sending request to Ollama: model={self.model}, prompt_length={len(prompt)}")
-        logger.debug(f"Full payload: {payload}")
+            f"Sending request to Ollama: model={self.model}, prompt_length={len(full_prompt)}")
+
+        if logger.isEnabledFor(logging.DEBUG):
+            logger.debug(f"Full payload: {payload}")
 
         try:
             response = requests.post(
                 url,
                 json=payload,
                 timeout=self.timeout,
-                stream=stream
+                stream=True  # MUST be True to read chunked responses properly
             )
 
             logger.debug(f"Response status code: {response.status_code}")
@@ -81,23 +86,45 @@ class OllamaClient:
 
             response.raise_for_status()
 
-            if stream:
-                return self._handle_stream_response(response)
-            else:
-                # Try to parse JSON response
-                try:
-                    result = response.json()
-                    return result.get("response", "")
-                except json.JSONDecodeError as json_err:
-                    logger.error(f"Failed to parse JSON response: {json_err}")
-                    logger.debug(f"Response content: {response.text[:500]}")
+            # Read all chunks manually
+            chunks = []
+            chunk_count = 0
+            for chunk in response.iter_content(chunk_size=8192):
+                if chunk:
+                    chunk_count += 1
+                    logger.debug(
+                        f"Received chunk {chunk_count}, size: {len(chunk)} bytes")
+                    chunks.append(chunk)
 
-                    # If response is plain text, return it directly
-                    if response.text:
-                        logger.warning(
-                            "Received non-JSON response, returning as plain text")
-                        return response.text
-                    raise
+            logger.debug(f"Total chunks received: {chunk_count}")
+
+            response_content = b''.join(chunks).decode('utf-8')
+            logger.debug(f"Response content length: {len(response_content)}")
+            logger.debug(f"Response preview: {response_content[:200]}")
+
+            if not response_content:
+                logger.error(
+                    "Empty response body received after reading all chunks")
+                logger.error("This may be a ngrok buffering issue")
+                raise ValueError("Empty response from Ollama API")
+
+            # Parse JSON response
+            try:
+                result = json.loads(response_content)
+                response_text = result.get("response", "")
+                logger.debug(
+                    f"Extracted response length: {len(response_text)}")
+                return response_text
+            except json.JSONDecodeError as json_err:
+                logger.error(f"Failed to parse JSON response: {json_err}")
+                logger.debug(f"Raw response: {response_content[:500]}")
+
+                # If response is plain text, return it directly
+                if response_content:
+                    logger.warning(
+                        "Received non-JSON response, returning as plain text")
+                    return response_content
+                raise
 
         except requests.RequestException as e:
             logger.error(f"Ollama API request failed: {e}")
@@ -117,16 +144,54 @@ class OllamaClient:
             Complete response text
         """
         full_response = ""
+        line_count = 0
+        buffer = ""
 
-        for line in response.iter_lines():
-            if line:
-                try:
-                    chunk = json.loads(line.decode("utf-8"))
-                    if "response" in chunk:
-                        full_response += chunk["response"]
-                except json.JSONDecodeError:
-                    logger.warning(f"Failed to parse streaming chunk: {line}")
-                    continue
+        logger.debug("Starting to read streaming response...")
+
+        # Try iter_content first as it's more reliable for chunked responses
+        for chunk in response.iter_content(chunk_size=None, decode_unicode=True):
+            if chunk:
+                buffer += chunk
+                # Process complete lines from buffer
+                while '\n' in buffer:
+                    line, buffer = buffer.split('\n', 1)
+                    if line.strip():
+                        line_count += 1
+                        logger.debug(
+                            f"Received line {line_count}: {line[:100]}")
+                        try:
+                            data = json.loads(line)
+                            if "response" in data:
+                                full_response += data["response"]
+
+                            # Check if this is the final chunk
+                            if data.get("done", False):
+                                logger.debug(
+                                    f"Received 'done' signal. Total response length: {len(full_response)}")
+                                break
+
+                        except json.JSONDecodeError as e:
+                            logger.warning(
+                                f"Failed to parse streaming chunk: {line[:200]}")
+                            logger.debug(f"JSONDecodeError: {e}")
+                            continue
+
+        # Process any remaining data in buffer
+        if buffer.strip():
+            logger.debug(f"Processing final buffer: {buffer[:100]}")
+            try:
+                data = json.loads(buffer)
+                if "response" in data:
+                    full_response += data["response"]
+            except json.JSONDecodeError:
+                pass
+
+        logger.debug(
+            f"Stream complete. Received {line_count} lines, total response length: {len(full_response)}")
+
+        if not full_response:
+            logger.warning("No response text extracted from stream")
 
         return full_response
 

@@ -297,6 +297,68 @@ def models() -> None:
 
 @cli.command()
 @click.option("--verbose", is_flag=True, help="Enable verbose output")
+def test_stream(verbose: bool) -> None:
+    """Test streaming response from Ollama."""
+    setup_logging(verbose)
+
+    console.print("[bold]Testing Streaming Response[/bold]\n")
+
+    import requests
+
+    url = f"{settings.ollama_host}/api/generate"
+    payload = {
+        "model": settings.ollama_model,
+        "prompt": "Count from 1 to 5, one number per line.",
+        "stream": True
+    }
+
+    console.print(f"[dim]Sending request to: {url}[/dim]")
+    console.print(f"[dim]Model: {settings.ollama_model}[/dim]\n")
+
+    try:
+        response = requests.post(url, json=payload, stream=True, timeout=60)
+        response.raise_for_status()
+
+        console.print(
+            "[green]✅ Connection successful, reading stream...[/green]\n")
+
+        line_count = 0
+        full_text = ""
+
+        for line in response.iter_lines():
+            if line:
+                line_count += 1
+                console.print(f"[dim]Line {line_count}:[/dim] {line[:200]}")
+
+                try:
+                    import json
+                    chunk = json.loads(line.decode("utf-8"))
+                    if "response" in chunk:
+                        text = chunk["response"]
+                        full_text += text
+                        console.print(f"[cyan]Text:[/cyan] {repr(text)}")
+                    if chunk.get("done"):
+                        console.print(
+                            "[green]Stream complete (done=true)[/green]")
+                        break
+                except json.JSONDecodeError as e:
+                    console.print(f"[red]JSON Error: {e}[/red]")
+
+        console.print(f"\n[bold]Summary:[/bold]")
+        console.print(f"  Lines received: {line_count}")
+        console.print(f"  Total text length: {len(full_text)}")
+        console.print(f"\n[bold]Full response:[/bold]")
+        console.print(
+            Panel(full_text if full_text else "[red]Empty[/red]", border_style="blue"))
+
+    except Exception as e:
+        console.print(f"[red]❌ Error: {e}[/red]")
+        if verbose:
+            console.print_exception()
+
+
+@cli.command()
+@click.option("--verbose", is_flag=True, help="Enable verbose output")
 def test_generation(verbose: bool) -> None:
     """Test LLM generation with detailed output."""
     setup_logging(verbose)
