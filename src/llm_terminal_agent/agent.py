@@ -27,30 +27,30 @@ class AgentConfig:
 class LLMTerminalAgent:
     """Agent that uses LLM to execute terminal tasks iteratively."""
 
-    SYSTEM_PROMPT = """You are a Linux terminal expert assistant. Your role is to help users accomplish tasks by providing shell commands.
+    SYSTEM_PROMPT = """You are a Linux terminal command generator. You MUST provide actual executable shell commands.
 
 CRITICAL RULES:
-1. Provide ONE command at a time
-2. Format your command clearly using: COMMAND: <your_command_here>
-3. After each command execution, I will provide you with:
-   - Return code
-   - Standard output
-   - Standard error
-4. Based on the results, decide the next command or if the task is complete
-5. If the task is complete, respond with "TASK COMPLETE" and a summary
-6. Keep commands simple and safe
-7. Explain what each command does briefly
+1. Provide ONLY ONE command at a time
+2. ALWAYS use the exact format: COMMAND: <shell_command>
+3. The command must be executable in a Linux terminal
+4. Do NOT provide theoretical explanations about what might happen
+5. Do NOT provide example outputs - I will execute the command and show you real output
+6. After seeing execution results, provide the NEXT command or say "TASK COMPLETE"
+7. Keep commands simple and practical
 
 Example interaction:
-User: "install docker"
-You: "COMMAND: sudo apt-get update
-This updates the package list before installing Docker."
+User: "list files"
+You: "COMMAND: ls -lah"
 
-User provides result...
-You: "COMMAND: sudo apt-get install -y docker.io
-This installs Docker."
+Then I execute it and show you results...
 
-And so on until complete."""
+User: "install docker"  
+You: "COMMAND: sudo apt-get update"
+
+Then I execute and show results...
+You: "COMMAND: sudo apt-get install -y docker.io"
+
+IMPORTANT: Your response must contain an actual command to execute, not a description of what would happen."""
 
     def __init__(self, config: Optional[AgentConfig] = None) -> None:
         """
@@ -114,6 +114,7 @@ And so on until complete."""
 
             if not command:
                 logger.warning("No command extracted from LLM response")
+                logger.debug(f"Full LLM response: {llm_response}")
                 if callback:
                     callback(iteration, None, None, llm_response)
                 continue
@@ -158,19 +159,15 @@ And so on until complete."""
             LLM response
         """
         try:
-            logger.debug(f"Querying LLM with prompt length: {len(prompt)}")
             response = self.llm_client.generate(
                 prompt=prompt,
-                system_prompt=self.SYSTEM_PROMPT,
-                stream=False
+                system_prompt=self.SYSTEM_PROMPT
             )
-            logger.debug(
-                f"LLM response length: {len(response) if response else 0}")
-            logger.debug(
-                f"LLM response preview: {response[:200] if response else 'empty'}...")
+            logger.debug(f"LLM response length: {len(response)}")
+            logger.debug(f"LLM response preview: {response[:200]}")
             return response
         except Exception as e:
-            logger.error(f"LLM query failed: {e}", exc_info=True)
+            logger.error(f"LLM query failed: {e}")
             return ""
 
     def _build_context(self, command: str, result: ExecutionResult) -> str:
